@@ -133,7 +133,7 @@ describe("FastReader settings #unit", function()
         assert.matches("^%d+%.%d+%.%d+[%w%.+%-]*$", meta.version)
         assert.are.equal("Ivan Karpushchenko", meta.author)
         assert.are.equal("MIT", meta.license)
-        assert.are.equal("https://github.com/karpushchenko/koreader-rsvp-plugin", meta.url)
+        assert.are.equal("https://github.com/karpushchenko/fastreader.koplugin", meta.url)
 
         -- Installed-package scanners such as ZenPM parse a literal version
         -- without evaluating plugin code or loading its private modules.

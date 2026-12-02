@@ -5,5 +5,5 @@ return {
     version = "1.0.2-dev",
     author = "Ivan Karpushchenko",
     license = "MIT",
-    url = "https://github.com/karpushchenko/koreader-rsvp-plugin",
+    url = "https://github.com/karpushchenko/fastreader.koplugin",
 }
