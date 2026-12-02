@@ -7,6 +7,8 @@
 - `fastreader/widget.lua`: word layout, OVP alignment, clipping and widget cleanup.
 - `fastreader/text.lua`: crengine/MuPDF extraction and word normalization.
 - `fastreader/settings.lua`: persisted settings keys, defaults and save/flush.
+- `fastreader/speed.lua`: integer WPM validation, speed dialogs/presets, timer
+  changes and e-ink guidance using `Device:hasEinkScreen()` (not Android alone).
 - `fastreader/menu.lua`: reader-facing menu and setting dialogs.
 - `fastreader/position.lua`: position overlay and its hide timer.
 - `_meta.lua`: authoritative plugin identity, description and version.

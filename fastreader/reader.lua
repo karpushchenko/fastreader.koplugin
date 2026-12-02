@@ -5,6 +5,7 @@ local UIManager = require("ui/uimanager")
 local Screen = require("device").screen
 local logger = require("logger")
 local RSVPWidget = require("fastreader/widget")
+local Speed = require("fastreader/speed")
 local _ = require("gettext")
 local Reader = {}
 
@@ -140,6 +141,8 @@ function Reader:startRSVP()
 
     -- Show first word
     self:showRSVPWord(self.words[self.current_word_index])
+
+    Speed.warnOnStart(self)
 
     logger.info("FastReader: RSVP started successfully")
 end

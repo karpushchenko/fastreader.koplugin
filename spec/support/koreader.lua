@@ -130,6 +130,11 @@ function Harness.new(options)
         ["ui/widget/inputcontainer"] = Class,
         ["ui/widget/textwidget"] = TextWidget,
         ["ui/widget/infomessage"] = Class,
+        ["ui/widget/inputdialog"] = Class,
+        ["ui/widget/notification"] = Class,
+        ["ui/widget/confirmbox"] = Class,
+        ["ui/widget/buttondialog"] = Class,
+        ["ui/widget/container/bottomcontainer"] = Class,
         ["ui/widget/spinwidget"] = Class,
         ["ui/widget/container/framecontainer"] = Class,
         ["ui/widget/overlapgroup"] = Class,
@@ -143,7 +148,9 @@ function Harness.new(options)
         end },
         ["ffi/blitbuffer"] = { COLOR_WHITE = "white", COLOR_BLACK = "black",
             COLOR_DARK_GRAY = "dark_gray" },
-        ["device"] = { screen = h.screen, hasKeys = function() return options.keys end },
+        ["device"] = { screen = h.screen, hasKeys = function() return options.keys end,
+            hasEinkScreen = function() return options.eink == true end,
+            isAndroid = function() return options.android == true end },
         ["luasettings"] = { open = function(_, path)
             h.settings_path = path
             return h.settings

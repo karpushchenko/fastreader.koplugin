@@ -97,7 +97,7 @@ describe("FastReader settings #unit", function()
 
     for _, entry in ipairs({ { name = "preview", index = 5, min = 1, max = 10,
         value = 8, key = "words_preview_count" },
-        { name = "speed", index = 6, min = 50, max = 1000,
+        { name = "speed", index = 6, min = 1, max = 1000,
             value = 625, key = "rsvp_speed" } }) do
         local config = entry
         it("menu: custom " .. config.name .. " updates settings and menu", function()

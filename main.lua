@@ -13,6 +13,7 @@ local Text = require("fastreader/text")
 local Settings = require("fastreader/settings")
 local Menu = require("fastreader/menu")
 local Position = require("fastreader/position")
+local Speed = require("fastreader/speed")
 
 local FastReader = WidgetContainer:extend{
     name = "fastreader",
@@ -117,12 +118,14 @@ end
 
 function FastReader:onCloseDocument()
     -- Clean up when document is closed
+    Speed.closePreview(self)
     self:stopRSVP()
     self.enabled = false
 end
 
 function FastReader:onExit()
     -- Clean up when exiting
+    Speed.closePreview(self)
     self:stopRSVP()
 end
 

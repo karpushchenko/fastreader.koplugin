@@ -1,13 +1,14 @@
 -- Persistent preferences. Preserve settings keys and defaults across releases.
 local LuaSettings = require("luasettings")
 local DataStorage = require("datastorage")
+local Speed = require("fastreader/speed")
 local Settings = {}
 
 function Settings:load()
     self.settings_file = DataStorage:getSettingsDir() .. "/fastreader.lua"
     self.settings = LuaSettings:open(self.settings_file)
     self.tap_to_launch_enabled = self.settings:readSetting("tap_to_launch_enabled") or false
-    self.rsvp_speed = self.settings:readSetting("rsvp_speed") or 250
+    self.rsvp_speed = Speed.fromSaved(self.settings:readSetting("rsvp_speed"))
     local ovp_setting = self.settings:readSetting("ovp_alignment_enabled")
     if ovp_setting == nil then
         self.ovp_alignment_enabled = true

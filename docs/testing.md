@@ -106,6 +106,7 @@ the temporary staging above supplies that registration for local and CI runs.
 | Specs | Behavior |
 | --- | --- |
 | `spec/unit/fastreader_settings_spec.lua` | Defaults, save/reload, registration, menu toggles/presets/custom controls, metadata |
+| `spec/unit/fastreader_speed_spec.lua` | Integer WPM, e-ink/Android preset policy, warnings and cancellation, invalid values, persistence, active/paused/page-transition timers |
 | `spec/unit/fastreader_extraction_spec.lua` | Native-shaped MuPDF boxes, string providers, screen selection, XPointer string fallback, punctuation, Unicode and extraction failures |
 | `spec/unit/fastreader_reading_spec.lua` | WPM timing, page transitions, empty pages, cancellation, position identity/resume, EOF restart, indicator lifetime and lifecycle |
 | `spec/unit/fastreader_input_spec.lua` | Key objects, keyboard controls, gesture propagation, coordinate transforms, footer and margins |
@@ -118,7 +119,11 @@ environment, including a private cache of the `fastreader/` modules per harness;
 unknown dependencies fail. They do not validate the replacement
 APIs themselves. The native layer uses actual modules and only substitutes
 clock sources via upstream MockTime, plus a scoped primary-selection failure
-for the XPointer fallback case. It leaves the real UIManager scheduler intact.
+for the XPointer fallback case and scoped Device capability flags for e-ink
+speed policy. The speed tests exercise the actual SpinWidget, numeric keyboard
+dialog, sample preview and top notification. They verify persistence, preview
+timeout and cleanup, timer changes and stop-tap routing. The real UIManager
+scheduler remains intact.
 
 Add cases with `describe`, `it`, Luassert assertions and, where appropriate,
 `before_each`/`after_each`. For native cases require `commonrequire`, load the
@@ -159,5 +164,11 @@ measure physical e-ink ghosting or refresh quality. Before release, manually
 check launch/stop, preview and speed changes, screen rotation, Unicode words,
 page transitions and restart persistence on an actual device; inspect its log
 for unexpected warnings or excessive output.
+For issue #5, check that a Kindle/Android e-ink device hides presets above 250
+WPM and offers the 10-second preview at 250 WPM and higher. Confirm that the
+sample and both buttons remain visible, the timeout returns to the picker,
+and stop taps work during actual reading with the 250+ WPM notification.
+Verify clarity at 200 WPM and below on the actual panel. On an Android LCD/OLED
+device all presets stay visible.
 
 [building]: https://github.com/koreader/koreader/blob/master/doc/Building.md

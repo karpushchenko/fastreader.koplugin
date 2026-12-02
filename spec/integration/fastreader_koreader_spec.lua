@@ -97,6 +97,12 @@ describe("FastReader KOReader integration #integration", function()
             after_each(function()
                 if plugin then plugin:stopRSVP() end
                 if reader then reader:onClose() end
+                -- quit() drops the stack without CloseWidget events. Close
+                -- notifications/dialogs first to free buffers and reset the
+                -- real Notification class's shared stacking bookkeeping.
+                while #UIManager._window_stack > 0 do
+                    UIManager:close(UIManager._window_stack[#UIManager._window_stack].widget)
+                end
                 UIManager:quit()
                 MockTime:uninstall()
                 if fixture_dir then assert.is_true(ffiUtil.purgeDir(fixture_dir)) end
@@ -171,6 +177,215 @@ describe("FastReader KOReader integration #integration", function()
                 assert.is_false(has_task(timer))
                 assert.is_true(has_task(plugin.rsvp_timer))
                 assert.are.equal(2, plugin.rsvp_widget.current_index)
+            end)
+
+            it("accepts exact WPM through the real numeric input dialog", function()
+                local items = {}
+                plugin:addToMainMenu(items)
+                local updates = 0
+                items.fastreader.sub_item_table[6].sub_item_table[1].callback({
+                    updateItems = function() updates = updates + 1 end,
+                })
+                local spin = UIManager:getTopmostVisibleWidget()
+                assert.are.equal(1, spin.value_min)
+                assert.are.equal(1, spin.value_step)
+                assert.is.string(spin.extra_text)
+                local enter_button
+                for _, row in ipairs(spin.layout) do
+                    for _, button in ipairs(row) do
+                        if button.text == spin.extra_text then enter_button = button end
+                    end
+                end
+                assert.is.table(enter_button)
+                enter_button.callback()
+                local input = UIManager:getTopmostVisibleWidget()
+                assert.is_true(UIManager:isWidgetShown(spin))
+                assert.are_not.equal(spin, input)
+                input.buttons[1][1].callback() -- cancel numeric entry
+                assert.is_false(UIManager:isWidgetShown(input))
+                assert.is_true(UIManager:isWidgetShown(spin))
+                assert.are.equal(250, plugin.rsvp_speed)
+                spin.value_widget.text_value.callback()
+                input = UIManager:getTopmostVisibleWidget()
+                input:setInputText("237.5")
+                input.buttons[1][2].callback()
+                assert.is_true(UIManager:isWidgetShown(input))
+                assert.are.equal("237.5", input:getInputText())
+                assert.are.equal(250, spin.value_widget:getValue())
+                local error_message = UIManager:getTopmostVisibleWidget()
+                assert.matches("whole%-number", error_message.text)
+                UIManager:close(error_message)
+                input:setInputText("237")
+                input.buttons[1][2].callback()
+                assert.is_false(UIManager:isWidgetShown(input))
+                assert.are.equal(237, spin.value_widget:getValue())
+                -- Apply through the actual button wired by SpinWidget.
+                local row = spin.layout[#spin.layout]
+                row[#row].callback()
+                assert.is_false(UIManager:isWidgetShown(spin))
+                assert.are.equal(237, plugin.rsvp_speed)
+                assert.are.equal(1, updates)
+                local saved = LuaSettings:open(plugin.settings_file)
+                assert.are.equal(237, saved:readSetting("rsvp_speed"))
+            end)
+
+            it("filters presets by e-ink capability, including Android e-ink", function()
+                local device = require("device")
+                local eink = stub(device, "hasEinkScreen")
+                local android = stub(device, "isAndroid")
+                finally(function() eink:revert(); android:revert() end)
+                android.returns(true)
+                for _, is_eink in ipairs({ false, true }) do
+                    eink.returns(is_eink)
+                    local items = {}
+                    plugin:addToMainMenu(items)
+                    local presets = items.fastreader.sub_item_table[6].sub_item_table
+                    assert.are.equal(is_eink and 5 or 8, #presets)
+                    for i = 2, #presets do
+                        local wpm = tonumber(presets[i].text:match("^(%d+) WPM"))
+                        if is_eink then assert.is_true(wpm <= 250) end
+                    end
+                end
+            end)
+
+            it("tests a high e-ink speed and restores the picker on timeout", function()
+                local device = require("device")
+                local eink = stub(device, "hasEinkScreen")
+                eink.returns(true)
+                finally(function() eink:revert() end)
+                local items = {}
+                plugin:addToMainMenu(items)
+                items.fastreader.sub_item_table[6].sub_item_table[1].callback({
+                    updateItems = function() end,
+                })
+                local function test_speed(spin)
+                    local picker = spin.value_widget
+                    picker.value = 333
+                    picker:update()
+                    local row = spin.layout[#spin.layout]
+                    row[#row].callback()
+                    assert.is_false(UIManager:isWidgetShown(spin))
+                    local warning = UIManager:getTopmostVisibleWidget()
+                    assert.matches("[Ee]%-ink", warning.text)
+                    assert.are.equal("Test speed", warning.ok_text)
+                    warning.ok_callback()
+                    UIManager:close(warning)
+                    return UIManager:getTopmostVisibleWidget()
+                end
+
+                local preview = test_speed(UIManager:getTopmostVisibleWidget())
+                assert.are.equal(250, plugin.rsvp_speed)
+                assert.is_false(plugin.rsvp_enabled)
+                assert.are.equal(1, preview.sample.current_index)
+                preview:paintTo(Screen.bb, 0, 0)
+                local sample_box = preview.sample.box_dimen
+                assert.is_true(preview.dimen.y >= sample_box.y + sample_box.h)
+                advance(60 / 333 + 0.001)
+                assert.are.equal(2, preview.sample.current_index)
+                local tick, timeout = preview.tick, preview.timeout
+                advance(9.7)
+                assert.is_true(UIManager:isWidgetShown(preview))
+                advance(0.2)
+                assert.is_false(UIManager:isWidgetShown(preview))
+                assert.is_false(has_task(tick))
+                assert.is_false(has_task(timeout))
+                assert.are.equal(250, plugin.rsvp_speed)
+                local spin = UIManager:getTopmostVisibleWidget()
+                assert.are.equal(333, spin.value_widget:getValue())
+                local row = spin.layout[#spin.layout]
+                assert.is_true(row[#row].enabled)
+
+                preview = test_speed(spin)
+                preview:paintTo(Screen.bb, 0, 0)
+                local button = preview:getButtonById("keep_speed").dimen
+                UIManager:sendEvent(Event:new("Gesture", { ges = "tap",
+                    pos = Geom:new{ x = button.x + button.w/2, y = button.y + button.h/2 } }))
+                assert.is_false(UIManager:isWidgetShown(preview))
+                assert.is_nil(plugin.speed_preview)
+                assert.are.equal(333, plugin.rsvp_speed)
+                local saved = LuaSettings:open(plugin.settings_file)
+                assert.are.equal(333, saved:readSetting("rsvp_speed"))
+            end)
+
+            it("tests the 250 WPM e-ink preset and cleans up on Back and document close", function()
+                local eink = stub(require("device"), "hasEinkScreen")
+                eink.returns(true)
+                finally(function() eink:revert() end)
+                plugin.rsvp_speed = 200
+                local items = {}
+                plugin:addToMainMenu(items)
+                local preset = items.fastreader.sub_item_table[6].sub_item_table[5]
+                local function test_preset()
+                    preset.callback()
+                    local warning = UIManager:getTopmostVisibleWidget()
+                    assert.are.equal("Test speed", warning.ok_text)
+                    warning.ok_callback()
+                    UIManager:close(warning)
+                    return UIManager:getTopmostVisibleWidget()
+                end
+
+                local preview = test_preset()
+                preview:paintTo(Screen.bb, 0, 0)
+                local button = preview:getButtonById("retry_speed").dimen
+                UIManager:sendEvent(Event:new("Gesture", { ges = "tap",
+                    pos = Geom:new{ x = button.x + button.w/2, y = button.y + button.h/2 } }))
+                assert.is_false(UIManager:isWidgetShown(preview))
+                local picker = UIManager:getTopmostVisibleWidget()
+                assert.are.equal(250, picker.value_widget:getValue())
+                assert.are.equal(200, plugin.rsvp_speed)
+                picker:onClose()
+
+                preview = test_preset()
+                local tick, timeout = preview.tick, preview.timeout
+                plugin:onCloseDocument()
+                assert.is_false(UIManager:isWidgetShown(preview))
+                assert.is_false(has_task(tick))
+                assert.is_false(has_task(timeout))
+                assert.is_nil(plugin.speed_preview)
+                advance(10)
+                assert.are.equal(reader, UIManager:getTopmostVisibleWidget())
+                assert.are.equal(200, plugin.rsvp_speed)
+            end)
+
+            it("warns at high e-ink speeds and still routes a stop tap", function()
+                local device = require("device")
+                local eink = stub(device, "hasEinkScreen")
+                eink.returns(true)
+                finally(function() eink:revert() end)
+                plugin.rsvp_speed = 250
+                start()
+                local warning
+                for _, window in ipairs(UIManager._window_stack) do
+                    local widget = window.widget
+                    if widget.text and widget.text:match("[Ee]%-ink") then warning = widget end
+                end
+                assert.is.table(warning)
+                assert.is_true(warning.toast)
+                assert.is_true(warning:getSize().h < plugin.rsvp_widget.box_dimen.y,
+                    string.format("notification height %d, reading box y %d, notification slots %d",
+                        warning:getSize().h, plugin.rsvp_widget.box_dimen.y,
+                        #require("ui/widget/notification")._shown_list))
+                local timer = plugin.rsvp_timer
+                UIManager:sendEvent(Event:new("Gesture", { ges = "tap",
+                    pos = Geom:new{ x = Screen:getWidth()/2, y = Screen:getHeight()/2 } }))
+                assert.is_false(plugin.rsvp_enabled)
+                assert.is_false(has_task(timer))
+                assert.is_nil(plugin.rsvp_widget)
+                assert.is_false(UIManager:isWidgetShown(warning))
+            end)
+
+            it("uses the new speed immediately on the real timer queue", function()
+                start()
+                advance(0.1)
+                local timer = plugin.rsvp_timer
+                local items = {}
+                plugin:addToMainMenu(items)
+                items.fastreader.sub_item_table[6].sub_item_table[2].callback()
+                assert.is_false(has_task(timer))
+                advance(0.599)
+                assert.are.equal(1, plugin.current_word_index)
+                advance(0.001)
+                assert.are.equal(2, plugin.current_word_index)
             end)
 
             it("routes pause, resume and previous-word keys through the visible widget", function()
