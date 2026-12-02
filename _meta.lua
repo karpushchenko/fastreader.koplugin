@@ -2,7 +2,7 @@ local _ = require("gettext")
 return {
     fullname = _("FastReader"),
     description = _("RSVP speed reading with word previews, focus alignment, and resume."),
-    version = "1.0.2-dev",
+    version = "1.0.2",
     author = "Ivan Karpushchenko",
     license = "MIT",
     url = "https://github.com/karpushchenko/fastreader.koplugin",
